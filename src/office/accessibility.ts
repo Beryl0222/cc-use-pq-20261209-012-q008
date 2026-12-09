@@ -23,8 +23,11 @@ export function rights(source:Intake,ticket:string){
   const allowed=source.desk.schedule.catalogue().sources;
   const legs=existing.itinerary.map(row=>{
     const groups=allowed.filter(s=>s.boarding.includes(row.segment.trip)).map(s=>s.id).sort(order);
-    return {trip:row.segment.trip,stop:row.from,next:row.to,chairReadyRequired:existing.load.chairs>0,
-      acceptedSources:groups,used:row.evidence,state:row.state};
+    return {
+    trip:row.segment.trip,stop:row.from,next:row.to,chairReadyRequired:existing.load.chairs>0,
+    acceptedSources:groups,used:row.evidence,state:row.state,reading:row.usedAt,window:row.window,
+    clock:row.clock?{source:row.clock.source,allowed:row.clock.allowed,verified:row.clock.verified,
+      calibration:row.clock.point,effective:row.clock.verified??row.clock.allowed}:null};
   });
   return {ticket,expiresAt:existing.deadline,legs};
 }
@@ -33,14 +36,17 @@ export function stranded(source:Intake,now:number){
   const open=source.desk.tickets.inspect(now);
   const result=[];
   for(const status of open){
-    if(!status.noShow&&status.status!=="missed") continue;
+    if(!status.noShow&&status.status!=="missed"&&status.status!=="disputed") continue;
     const ticket=source.desk.tickets.get(status.id);
-    const failed=ticket.itinerary.find(row=>row.state==="missed"||row.state==="reserved");
+    const failed=ticket.itinerary.find(row=>row.state==="missed"||row.state==="reserved"||row.state==="disputed");
     check(failed,"stranded_state",0,"无法识别缺失的车段");
     const prior=ticket.itinerary.filter(row=>row.state==="boarded").at(-1);
     result.push({ticket:status.id,party:status.party,places:ticket.load.places,chairs:ticket.load.chairs,
       lastKnown:prior?.to??ticket.origin,expectedTrip:failed.segment.trip,destination:ticket.destination,
-      departure:failed.depart,proof:failed.evidence,recorded:status.status==="missed"});
+      departure:failed.depart,proof:failed.evidence,recorded:status.status==="missed",
+      disputed:status.status==="disputed",reading:failed.usedAt,window:failed.window,
+      clock:failed.clock?{source:failed.clock.source,allowed:failed.clock.allowed,verified:failed.clock.verified,
+        effective:failed.clock.verified??failed.clock.allowed}:null});
   }
   return result.sort((a,b)=>a.departure-b.departure||order(a.ticket,b.ticket));
 }

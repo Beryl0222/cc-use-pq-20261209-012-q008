@@ -33,7 +33,7 @@ export function compareTickets(source:Intake,claims:ReturnType<typeof expectedTi
 }
 
 export function overview(source:Intake){
-  const result={open:0,complete:0,missed:0,cancelled:0};
+  const result={open:0,complete:0,missed:0,cancelled:0,disputed:0};
   for(const value of source.desk.tickets.byId.values()) result[value.status]++;
   const input=source.desk.history();
   const sourceCounts=new Map<string,{accepted:number;duplicate:number;last:number}>();

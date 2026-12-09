@@ -15,6 +15,7 @@ export interface Issue extends Origin {
   deadline:number;
   size:number;
   chairs:number;
+  source:string;
 }
 
 export interface Swipe extends Origin {
@@ -33,12 +34,19 @@ export interface Cancel extends Origin {
   reason:string;
 }
 
+export interface ClockCheck extends Origin {
+  kind:"clock";
+  source:string;
+  early:number;
+  late:number;
+}
+
 export interface Audit extends Origin {
   kind:"note";
   description:string;
 }
 
-export type Event=Issue|Swipe|Cancel|Audit;
+export type Event=Issue|Swipe|Cancel|ClockCheck|Audit;
 
 export interface Batch {
   id:string;
@@ -54,7 +62,7 @@ function equalSize(row:Row,expected:number){
   check(row.fields.length===expected,"arity",row.point.from,"资料列数不符");
 }
 
-export function decode(row:Row):Event{
+export function decode(row:Row,source:string):Event{
   const [kind,...v]=row.fields;
   const {point}=row;
   const at=point.from;
@@ -65,7 +73,7 @@ export function decode(row:Row):Event{
     const people=digits(size,1,30,at);
     return {kind,ticket:code(ticket,at),party:code(party,at),from:code(from,at),to:code(to,at),
       request:first,deadline:digits(deadline,first+1,latest,at),
-      size:people,chairs:digits(chairs,0,people,at),point};
+      size:people,chairs:digits(chairs,0,people,at),source,point};
   }
   if(kind==="board"){
     equalSize(row,6);
@@ -75,6 +83,10 @@ export function decode(row:Row):Event{
   if(kind==="cancel"){
     equalSize(row,4);
     return {kind,ticket:code(v[0],at),at:digits(v[1],0,latest,at),reason:name(v[2],at),point};
+  }
+  if(kind==="clock"){
+    equalSize(row,4);
+    return {kind,source:code(v[0],at),early:digits(v[1],0,60,at),late:digits(v[2],0,60,at),point};
   }
   check(kind==="note","event",at,"未知的接驳资料种类");
   equalSize(row,2);
@@ -118,7 +130,7 @@ export class Bundles {
       return;
     }
     check(work.records.length<3000,"bundle_limit",at,"单份运营包超过容量");
-    work.records.push(decode(row));
+    work.records.push(decode(row,work.source));
     canonical(hash,fields);
   }
 

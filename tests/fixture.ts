@@ -28,22 +28,30 @@ export const times=()=>{
       {from:"Steps",to:"Ice",minutes:9,stepFree:false}
     ],
     sources:[
-      {id:"Desk",dispatch:true,boarding:[]},
-      {id:"NorthCar",dispatch:false,boarding:["Shuttle"]},
-      {id:"RiverCar",dispatch:false,boarding:["Tight","River"]},
-      {id:"LoopCar",dispatch:false,boarding:["Direct","Later","Return"]}
+      {id:"Desk",dispatch:true,boarding:[],clock:{early:0,late:0}},
+      {id:"NorthCar",dispatch:false,boarding:["Shuttle"],clock:{early:0,late:0}},
+      {id:"RiverCar",dispatch:false,boarding:["Tight","River"],clock:{early:0,late:0}},
+      {id:"LoopCar",dispatch:false,boarding:["Direct","Later","Return"],clock:{early:0,late:0}}
     ]
   };
 };
 export const model=()=>new Timetable(times());
 export const filter={title:"冬节接驳核账",party:null};
 
+// 带时钟偏差允许范围的登记：调度与各车载来源的快/慢偏差（分钟）。
+export function skewed(tolerance:Record<string,{early:number;late:number}>={}){
+  const data=times();
+  data.sources=data.sources.map(s=>({...s,clock:tolerance[s.id]??{early:0,late:0}}));
+  return new Timetable(data);
+}
+
 export function issue(ticket="Alpha",places=2,chairs=1,at=1,until=55,from="Gate",to="Ice"){
   return ["issue",ticket,"Family",from,to,at,until,places,chairs];
 }
 export const board=(ticket:string,trip:string,stop:string,at:number,ready=1)=>["board",ticket,trip,stop,at,ready];
 export const cancel=(ticket:string,at:number,why="行程调整")=>["cancel",ticket,at,why];
-export const note=(description="候车人说“雪天慢行”")=>["note",description];
+export const clock=(source:string,early:number,late:number)=>["clock",source,early,late];
+export const note=(description="候车人说“雪天慢行”")=>["note",`${description}`];
 export const pack=bundle;
 
 export function issued(){

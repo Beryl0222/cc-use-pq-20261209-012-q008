@@ -2,7 +2,6 @@ import {type Batch,type Event} from "../stream/bundle.js";
 import {check,type Point} from "../stream/table.js";
 import {type Timetable} from "../network/timetable.js";
 import {Tickets} from "./tickets.js";
-
 export interface Receipt {
   id:string;
   source:string;
@@ -46,6 +45,7 @@ export class Workbench {
         case "issue": next.issue(event,origin);break;
         case "board": next.board(event,origin);break;
         case "cancel": next.cancel(event,origin);break;
+        case "clock": next.calibrate(event);break;
       }
     }
     this.current=next;

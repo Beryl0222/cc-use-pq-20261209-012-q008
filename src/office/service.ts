@@ -52,6 +52,7 @@ export function transfers(data:Intake,stop?:string){
   const waiting=[];
   const finished=[];
   const missed=[];
+  const disputed=[];
   for(const ticket of data.desk.tickets.byId.values()){
     const {itinerary}=ticket;
     for(let i=1;i<itinerary.length;i++){
@@ -60,15 +61,19 @@ export function transfers(data:Intake,stop?:string){
       if(earlier.state!=="boarded"||stop&&next.from!==stop) continue;
       const margin=next.depart-earlier.arrive-(next.transfer?.minutes??0)-data.desk.schedule.stop(next.from).minimum;
       const row={ticket:ticket.id,previous:earlier.segment.trip,trip:next.segment.trip,stop:next.from,
-        depart:next.depart,margin,proof:next.evidence};
+        depart:next.depart,margin,proof:next.evidence,reading:next.usedAt,window:next.window,
+        clock:next.clock?{source:next.clock.source,allowed:next.clock.allowed,verified:next.clock.verified,
+          calibration:next.clock.point,effective:next.clock.verified??next.clock.allowed}:null};
       if(next.state==="boarded") finished.push(row);
+      else if(next.state==="disputed") disputed.push(row);
       else if(next.state==="reserved") waiting.push(row);
       else missed.push({...row,state:next.state});
     }
   }
   const sequence=(a:{depart:number;ticket:string},b:{depart:number;ticket:string})=>
     a.depart-b.depart||order(a.ticket,b.ticket);
-  return {waiting:waiting.sort(sequence),finished:finished.sort(sequence),missed:missed.sort(sequence)};
+  return {waiting:waiting.sort(sequence),finished:finished.sort(sequence),
+    disputed:disputed.sort(sequence),missed:missed.sort(sequence)};
 }
 
 export function accounts(data:Intake){

@@ -15,13 +15,14 @@ import {printable} from "./office/print.js";
 import {sheet,reviewSheet,sealSheet,verifySheet,boardingWindow} from "./office/runSheet.js";
 
 import {claims,disputes,sealDisputes,verifyDisputes} from "./office/disputes.js";
+import {clocks} from "./office/clocks.js";
 
 const journey=["--from","--to","--after","--until","--size","--chairs","--limit"];
 const display=["--title","--party"];
 const hours=["--after","--until"];
 const commands:Record<string,string[]>={
   disputes:["--request"],"seal-disputes":["--request","--output"],"verify-disputes":["--request","--report"],
-  catalogue:[],convert:["--output"],print:[...display,"--output"],access:["--stop"],rights:["--id"],stranded:["--at"],
+  clocks:["--source"],catalogue:[],convert:["--output"],print:[...display,"--output"],access:["--stop"],rights:["--id"],stranded:["--at"],
   sheet:["--request"],"seal-sheet":["--request","--output"],"verify-sheet":["--request","--report"],boardings:hours,intake:[],plan:journey,ticket:["--id"],trip:["--id"],
   station:["--id",...hours],crowd:hours,transfers:["--stop"],accounts:[],pending:["--at"],
   receipts:["--after","--limit","--source"],locate:["--from","--to"],evidence:["--request"],
@@ -35,6 +36,7 @@ const help=[
   "disputes --request 乘车异议.json 核对票段",
   "seal-disputes --request 乘车异议.json --output 核定.json",
   "verify-disputes --request 乘车异议.json --report 核定.json",
+  "clocks [--source 来源] 查看各来源时钟偏差允许范围与已送达校时",
   "catalogue 查看线路、车站及来源登记",
   "intake 查看运营包接收状态",
   "convert --output 来件.tsv 转换结构化资料",
@@ -109,6 +111,7 @@ async function main(command:string,raw:string[]){
   const period=()=>[options.int("--after",0,minuteLimit),options.int("--until",1,minuteLimit)] as const;
   switch(command){
     case "disputes":return disputes(source,claims(await readJson(options.get("--request"))));
+    case "clocks":return clocks(source,options.optional("--source")??undefined);
     case "seal-disputes":{
       const result=sealDisputes(source,claims(await readJson(options.get("--request"))));
       await durable(options.get("--output"),JSON.stringify(result,null,2)+"\n");

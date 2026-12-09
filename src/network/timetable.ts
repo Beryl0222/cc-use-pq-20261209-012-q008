@@ -6,7 +6,8 @@ export type Stop={id:string;label:string;stepFree:boolean;minimum:number};
 export type Call={stop:string;arrive:number;depart:number};
 export type Trip={id:string;line:string;places:number;chairs:number;fare:number;calls:Call[]};
 export type Walk={from:string;to:string;minutes:number;stepFree:boolean};
-export type Source={id:string;dispatch:boolean;boarding:string[]};
+export type ClockTolerance={early:number;late:number};
+export type Source={id:string;dispatch:boolean;boarding:string[];clock:ClockTolerance};
 
 function bool(value:unknown){
   check(typeof value==="boolean","boolean",0,"通达或权限标志必须是布尔值");
@@ -48,11 +49,13 @@ function path(value:unknown,stops:Map<string,Stop>):Walk{
 }
 
 function source(raw:unknown,trips:Map<string,Trip>):Source{
-  const value=shape(raw,["id","dispatch","boarding"]);
+  const value=shape(raw,["id","dispatch","boarding","clock"]);
   const boarding=list(value.boarding,240).map(x=>code(x));
   unique(boarding,k=>k,"boarding_duplicate");
   check(boarding.every(id=>trips.has(id)),"boarding_unknown",0,"车载来源引用未登记车次");
-  return {id:code(value.id),dispatch:bool(value.dispatch),boarding:boarding.sort(order)};
+  const clock=shape(value.clock,["early","late"]);
+  return {id:code(value.id),dispatch:bool(value.dispatch),boarding:boarding.sort(order),
+    clock:{early:int(clock.early,0,60),late:int(clock.late,0,60)}};
 }
 
 export interface Departure {
@@ -119,6 +122,10 @@ export class Timetable {
     const result=this.sources.get(id);
     check(result,"unknown_source",at,"找不到资料来源");
     return result;
+  }
+
+  boardingSources(trip:string){
+    return [...this.sources.values()].filter(s=>s.boarding.includes(trip));
   }
 
   walking(id:string){

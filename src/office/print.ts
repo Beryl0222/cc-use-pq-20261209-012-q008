@@ -7,7 +7,7 @@ function html(value:unknown){
     .replaceAll('"',"&quot;").replaceAll("'","&#39;");
 }
 
-const states={open:"等待上车",complete:"已完成",missed:"错过班次",cancelled:"已撤销"};
+const states={open:"等待上车",complete:"已完成",missed:"错过班次",cancelled:"已撤销",disputed:"时刻有争议"};
 
 export function printable(data:Intake,filter:ReturnType<typeof selection>){
   const receipt=publish(data,filter);

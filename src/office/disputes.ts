@@ -1,6 +1,8 @@
 import {check,digest} from "../stream/table.js";
 import {code,list,name,order,shape,unique} from "../stream/values.js";
 import {type Intake} from "./intake.js";
+import {type ClockBasis} from "../ride/clock.js";
+import {type TimeWindow} from "../ride/tickets.js";
 
 function claim(value:unknown){
   const row=shape(value,["number","ticket","trip","message"]);
@@ -15,16 +17,38 @@ export function claims(raw:unknown){
   return {label:name(value.label),claims:items.sort((a,b)=>order(a.number,b.number))};
 }
 
+// 有范围的时刻依据：保留换算后的真实时刻区间，不打印成单个点。
+function basis(clock:ClockBasis|null){
+  if(!clock) return null;
+  return {
+    source:clock.source,
+    allowed:clock.allowed,
+    verified:clock.verified,
+    calibration:clock.point,
+    effective:clock.verified??clock.allowed
+  };
+}
+
 export function disputes(data:Intake,request:ReturnType<typeof claims>){
   const decision=request.claims.map(item=>{
     data.desk.schedule.trip(item.trip);
     const ticket=data.desk.tickets.byId.get(item.ticket);
-    if(!ticket) return {claim:item,status:"unknown_ticket",point:null,issued:null,stop:null};
+    if(!ticket) return {claim:item,status:"unknown_ticket",point:null,issued:null,stop:null,
+      window:null,clock:null,reading:null};
     const ride=ticket.itinerary.find(row=>row.segment.trip===item.trip);
-    if(!ride) return {claim:item,status:"unassigned_trip",point:null,issued:ticket.issue,stop:null};
-    return {claim:item,status:ride.state,point:ride.evidence,issued:ticket.issue,stop:ride.from};
+    if(!ride) return {claim:item,status:"unassigned_trip",point:null,issued:ticket.issue,stop:null,
+      window:null,clock:null,reading:null};
+    const window:TimeWindow|null=ride.window;
+    return {claim:item,status:ride.state,point:ride.evidence,issued:ticket.issue,stop:ride.from,
+      reading:ride.usedAt,window,clock:basis(ride.clock),
+      departure:ride.depart,
+      // 区间是否同时含赶上与未赶上两种可能；争议时值班台据此看到后段仍未了结。
+      ambiguous:ride.state==="disputed",
+      // 后续出票须知道原承诺是否仍有可兑现资源：争议票段继续占用预留席位。
+      capacityHeld:ride.state==="reserved"||ride.state==="disputed"};
   });
-  return {label:request.label,decision,open:decision.filter(r=>r.status==="reserved").map(r=>r.claim.number),fault:data.fault};
+  const open=decision.filter(r=>r.status==="reserved"||r.status==="disputed").map(r=>r.claim.number);
+  return {label:request.label,decision,open,fault:data.fault};
 }
 
 export function sealDisputes(data:Intake,request:ReturnType<typeof claims>){

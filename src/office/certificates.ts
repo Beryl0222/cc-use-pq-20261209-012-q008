@@ -12,7 +12,11 @@ function entry(ticket:Ticket){
   return {id:ticket.id,party:ticket.party,from:ticket.origin,to:ticket.destination,price:ticket.price,
     status:ticket.status,passengers:ticket.load.places,chairs:ticket.load.chairs,
     legs:ticket.itinerary.map(coupon=>({trip:coupon.segment.trip,from:coupon.from,to:coupon.to,
-      departure:coupon.depart,arrival:coupon.arrive,state:coupon.state,proof:coupon.evidence})),
+      departure:coupon.depart,arrival:coupon.arrive,state:coupon.state,proof:coupon.evidence,
+      reading:coupon.usedAt,window:coupon.window,
+      clock:coupon.clock?{source:coupon.clock.source,allowed:coupon.clock.allowed,
+        verified:coupon.clock.verified,calibration:coupon.clock.point,
+        effective:coupon.clock.verified??coupon.clock.allowed}:null})),
     issued:ticket.issue,latest:ticket.change};
 }
 
@@ -21,14 +25,16 @@ export function manifest(data:Intake,filter:ReturnType<typeof selection>){
   return {filter,tickets:tickets.map(entry),
     counts:{issued:tickets.length,complete:tickets.filter(t=>t.status==="complete").length,
       unused:tickets.filter(t=>t.status==="cancelled"||t.status==="missed").length,
-      open:tickets.filter(t=>t.status==="open").length},
+      open:tickets.filter(t=>t.status==="open").length,
+      disputed:tickets.filter(t=>t.status==="disputed").length},
     travelFare:tickets.flatMap(t=>t.itinerary).filter(c=>c.state==="boarded").reduce((n,c)=>n+c.fare,0)};
 }
 
 export function publish(data:Intake,filter:ReturnType<typeof selection>){
   check(!data.fault,"partial",data.parsed,"接驳资料不完整，不能签发核账凭单");
   const draft=manifest(data,filter);
-  check(draft.counts.issued>0&&draft.counts.open===0,"unsettled",0,"没有可结账的行程或仍有票段未结束");
+  check(draft.counts.issued>0&&draft.counts.open===0&&draft.counts.disputed===0,"unsettled",0,
+    "没有可结账的行程，或仍有票段未结束、时刻争议未收口");
   const result={version:1,festival:data.desk.schedule.festival,schedule:data.desk.schedule.hash,
     input:{length:data.length,sha256:data.sha256},...draft};
   return {...result,signature:digest(JSON.stringify(result))};
